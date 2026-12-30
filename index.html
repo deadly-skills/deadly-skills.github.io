@@ -1,0 +1,461 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PDF Library</title>
+<style>
+:root {
+    color-scheme: dark;
+    --bg: #090a0e;
+    --surface: #11131a;
+    --border: #222530;
+    --text: #f4f4f6;
+    --muted: #858895;
+    --accent: #e34b55;
+}
+
+* { box-sizing: border-box; }
+
+body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: Inter, system-ui, sans-serif;
+    min-height: 100vh;
+}
+
+header {
+    padding: 25px 7%;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 1px solid var(--border);
+}
+
+.logo {
+    font-size: 21px;
+    font-weight: 800;
+    letter-spacing: -1px;
+}
+
+.logo span { color: var(--accent); }
+
+.status {
+    color: var(--muted);
+    font-size: 12px;
+}
+
+main {
+    max-width: 1250px;
+    margin: auto;
+    padding: 65px 25px;
+}
+
+.hero { margin-bottom: 40px; }
+
+.hero h1 {
+    font-size: clamp(35px, 6vw, 58px);
+    letter-spacing: -3px;
+    margin: 0 0 12px;
+}
+
+.hero p {
+    color: var(--muted);
+    margin: 0;
+    font-size: 14px;
+}
+
+.toolbar {
+    display: flex;
+    gap: 12px;
+    margin: 30px 0;
+    flex-wrap: wrap;
+}
+
+input, select {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: white;
+    padding: 13px 16px;
+    border-radius: 9px;
+    outline: none;
+    font-size: 13px;
+}
+
+input {
+    flex: 1;
+    min-width: 200px;
+}
+
+input:focus, select:focus {
+    border-color: var(--accent);
+}
+
+.stats {
+    color: var(--muted);
+    font-size: 12px;
+    margin-bottom: 20px;
+}
+
+.grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+    gap: 22px;
+}
+
+.book {
+    cursor: pointer;
+    min-width: 0;
+}
+
+.cover {
+    aspect-ratio: 3 / 4;
+    border: 1px solid var(--border);
+    background: linear-gradient(145deg, #191c27, #101117);
+    border-radius: 10px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 15px;
+    overflow: hidden;
+    transition: .25s;
+}
+
+.book:hover .cover {
+    transform: translateY(-5px);
+    border-color: var(--accent);
+    box-shadow: 0 12px 35px #0008;
+}
+
+.pdf-icon {
+    font-size: 43px;
+    margin-bottom: 15px;
+}
+
+.cover-name {
+    font-size: 13px;
+    text-align: center;
+    font-weight: 700;
+    overflow-wrap: anywhere;
+    line-height: 1.5;
+}
+
+.book-title {
+    font-size: 13px;
+    font-weight: 650;
+    margin-top: 12px;
+    overflow-wrap: anywhere;
+}
+
+.book-meta {
+    font-size: 11px;
+    color: var(--muted);
+    margin-top: 5px;
+}
+
+.empty {
+    grid-column: 1 / -1;
+    text-align: center;
+    padding: 65px 10px;
+    color: var(--muted);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+}
+
+#viewer {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: #000e;
+    z-index: 10;
+    padding: 15px;
+    flex-direction: column;
+}
+
+.viewer-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px;
+    gap: 10px;
+}
+
+.viewer-header strong {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.viewer-actions {
+    display: flex;
+    gap: 8px;
+}
+
+button, .action {
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: white;
+    padding: 10px 14px;
+    border-radius: 8px;
+    cursor: pointer;
+    text-decoration: none;
+    font-size: 12px;
+}
+
+button:hover, .action:hover {
+    border-color: var(--accent);
+}
+
+iframe {
+    width: 100%;
+    flex: 1;
+    border: 0;
+    border-radius: 8px;
+    background: white;
+}
+
+footer {
+    text-align: center;
+    padding: 35px;
+    color: var(--muted);
+    font-size: 11px;
+}
+
+@media(max-width: 500px) {
+    main { padding-top: 40px; }
+    .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    header { padding: 20px; }
+}
+</style>
+</head>
+<body>
+
+<header>
+    <div class="logo">PDF<span>LIBRARY</span></div>
+    <div class="status" id="status">Connecting...</div>
+</header>
+
+<main>
+    <section class="hero">
+        <h1>Your library.</h1>
+        <p>Browse, discover and read documents from the collection.</p>
+    </section>
+
+    <div class="toolbar">
+        <input id="search" type="search" placeholder="Search documents...">
+        <select id="sort">
+            <option value="name">Name (A-Z)</option>
+            <option value="reverse">Name (Z-A)</option>
+        </select>
+    </div>
+
+    <div class="stats" id="stats">Loading documents...</div>
+    <div class="grid" id="grid">
+        <div class="empty">Loading PDF library...</div>
+    </div>
+</main>
+
+<div id="viewer">
+    <div class="viewer-header">
+        <strong id="viewerTitle">Document</strong>
+        <div class="viewer-actions">
+            <a id="download" class="action" download>Download</a>
+            <button onclick="closeViewer()">Close ✕</button>
+        </div>
+    </div>
+    <iframe id="pdfFrame"></iframe>
+</div>
+
+<footer>PDF LIBRARY · Powered by GitHub</footer>
+
+<script>
+/*
+ * CONFIGURATION
+ *
+ * GitHub Pages automatically detects your repository.
+ * For local hosting, fill in OWNER and REPOSITORY.
+ */
+
+const OWNER = "";
+const REPOSITORY = "";
+const BRANCH = "main";
+const PDF_FOLDER = "data/pdf";
+
+let documents = [];
+
+function getRepository() {
+    if (OWNER && REPOSITORY) {
+        return { owner: OWNER, repo: REPOSITORY };
+    }
+
+    const host = location.hostname;
+    const path = location.pathname.split("/").filter(Boolean);
+
+    if (host.endsWith(".github.io")) {
+        const owner = host.replace(".github.io", "");
+        const repo = path[0] || owner;
+
+        return { owner, repo };
+    }
+
+    throw new Error(
+        "Repository not configured. Set OWNER and REPOSITORY in index.html."
+    );
+}
+
+async function loadPDFs() {
+    const status = document.getElementById("status");
+    const grid = document.getElementById("grid");
+
+    try {
+        const { owner, repo } = getRepository();
+
+        const api = `https://api.github.com/repos/${owner}/${repo}/contents/${PDF_FOLDER}?ref=${BRANCH}`;
+
+        const response = await fetch(api);
+
+        if (!response.ok) {
+            throw new Error(
+                response.status === 404
+                    ? "PDF folder or repository not found."
+                    : `GitHub API error: ${response.status}`
+            );
+        }
+
+        const files = await response.json();
+
+        if (!Array.isArray(files)) {
+            throw new Error("Invalid folder response.");
+        }
+
+        documents = files
+            .filter(file =>
+                file.type === "file" &&
+                file.name.toLowerCase().endsWith(".pdf")
+            )
+            .map(file => ({
+                name: file.name,
+                url: file.download_url,
+                size: file.size
+            }));
+
+        status.textContent = "● CONNECTED";
+        status.style.color = "#64d99a";
+
+        render();
+
+    } catch (error) {
+        console.error(error);
+        status.textContent = "● ERROR";
+        status.style.color = "#e34b55";
+
+        grid.innerHTML = `
+            <div class="empty">
+                <h3>Unable to load library</h3>
+                <p>${escapeHTML(error.message)}</p>
+            </div>
+        `;
+
+        document.getElementById("stats").textContent = "0 documents";
+    }
+}
+
+function escapeHTML(value) {
+    return String(value).replace(/[&<>"']/g, char => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#039;"
+    })[char]);
+}
+
+function render() {
+    const grid = document.getElementById("grid");
+    const search = document.getElementById("search").value.toLowerCase();
+    const sort = document.getElementById("sort").value;
+
+    let filtered = documents.filter(doc =>
+        doc.name.toLowerCase().includes(search)
+    );
+
+    filtered.sort((a, b) =>
+        a.name.localeCompare(b.name)
+    );
+
+    if (sort === "reverse") filtered.reverse();
+
+    document.getElementById("stats").textContent =
+        `${filtered.length} document${filtered.length === 1 ? "" : "s"} found`;
+
+    if (!filtered.length) {
+        grid.innerHTML = `
+            <div class="empty">
+                <div style="font-size:35px">📂</div>
+                <h3>No documents found</h3>
+                <p>Try another search.</p>
+            </div>
+        `;
+        return;
+    }
+
+    grid.innerHTML = filtered.map((doc, index) => {
+        const name = doc.name.replace(/\.pdf$/i, "");
+        const size = formatSize(doc.size);
+
+        return `
+            <article class="book" data-index="${index}">
+                <div class="cover">
+                    <div class="pdf-icon">📕</div>
+                    <div class="cover-name">${escapeHTML(name)}</div>
+                </div>
+                <div class="book-title">${escapeHTML(name)}</div>
+                <div class="book-meta">PDF · ${size}</div>
+            </article>
+        `;
+    }).join("");
+
+    grid.querySelectorAll(".book").forEach((element, index) => {
+        element.addEventListener("click", () => {
+            openViewer(filtered[index]);
+        });
+    });
+}
+
+function formatSize(bytes) {
+    if (!bytes) return "Unknown size";
+    if (bytes < 1024 * 1024) {
+        return (bytes / 1024).toFixed(1) + " KB";
+    }
+    return (bytes / 1024 / 1024).toFixed(1) + " MB";
+}
+
+function openViewer(doc) {
+    document.getElementById("viewerTitle").textContent = doc.name;
+    document.getElementById("pdfFrame").src = doc.url;
+    document.getElementById("download").href = doc.url;
+    document.getElementById("download").setAttribute("download", doc.name);
+    document.getElementById("viewer").style.display = "flex";
+}
+
+function closeViewer() {
+    document.getElementById("viewer").style.display = "none";
+    document.getElementById("pdfFrame").src = "";
+}
+
+document.getElementById("search").addEventListener("input", render);
+document.getElementById("sort").addEventListener("change", render);
+
+document.addEventListener("keydown", event => {
+    if (event.key === "Escape") closeViewer();
+});
+
+loadPDFs();
+</script>
+
+</body>
+</html>
