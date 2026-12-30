@@ -8,6 +8,56 @@
 <title>one hundret deadly skills</title>
 
 <style>
+    #legal-notice {
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    background: white;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 25px;
+    color: black;
+    font-family: Arial, sans-serif;
+}
+
+.notice-content {
+    width: 100%;
+    max-width: 550px;
+    text-align: center;
+}
+
+.notice-content strong {
+    font-size: 20px;
+    display: block;
+    margin-bottom: 20px;
+}
+
+.notice-content p {
+    font-size: 14px;
+    line-height: 1.6;
+    margin-bottom: 25px;
+}
+
+.notice-buttons {
+    display: flex;
+    justify-content: center;
+    gap: 10px;
+}
+
+.notice-buttons button {
+    background: #e5e5e5;
+    color: #000;
+    border: 1px solid #aaa;
+    padding: 9px 24px;
+    font-size: 13px;
+    cursor: pointer;
+    border-radius: 3px;
+}
+
+.notice-buttons button:hover {
+    background: #d5d5d5;
+}
 * {
     box-sizing: border-box;
 }
@@ -130,7 +180,24 @@ body {
 </head>
 
 <body>
+<div id="legal-notice">
+    <div class="notice-content">
+        <strong>LEGAL & ETHICAL NOTICE</strong>
 
+        <p>
+            This material is provided for educational, security-awareness
+            and emergency preparedness purposes. Lock manipulation
+            techniques must only be practised on locks you own or have
+            explicit permission to test. Unauthorized entry, property
+            damage and burglary are illegal.
+        </p>
+
+        <div class="notice-buttons">
+            <button id="continue-btn">Continue</button>
+            <button id="exit-btn">Exit</button>
+        </div>
+    </div>
+</div>
 <div id="counter">Loading pages...</div>
 <div id="navigator"></div>
 <div id="viewer"></div>
@@ -393,8 +460,16 @@ async function start() {
     }
 }
 
-start();
+document.getElementById("continue-btn").addEventListener("click", () => {
+    document.getElementById("legal-notice").remove();
+    start();
+});
+
+document.getElementById("exit-btn").addEventListener("click", () => {
+    window.location.replace("about:blank");
+});
 </script>
 
 </body>
+</div>
 </html>
