@@ -4,14 +4,19 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PDF</title>
+
+<title>one hundret deadly skills</title>
 
 <style>
 * {
     box-sizing: border-box;
 }
 
-html, body {
+html {
+    scroll-behavior: smooth;
+}
+
+body {
     margin: 0;
     padding: 0;
     background: #fff;
@@ -28,32 +33,115 @@ html, body {
 
 .pdf-page {
     display: block;
-    width: 100%;
-    max-width: 100%;
-    height: auto;
-    margin: 0 auto 8px;
     background: white;
+    margin: 0 auto 8px;
+    max-width: 100%;
+}
+
+.page-wrapper {
+    width: 100%;
+    display: flex;
+    justify-content: center;
+}
+
+#navigator {
+    position: fixed;
+    left: 15px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 105px;
+    max-height: 75vh;
+    overflow-y: auto;
+    z-index: 100;
+    background: rgba(245,245,245,.94);
+    border: 1px solid #ddd;
+    border-radius: 9px;
+    padding: 7px;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    scrollbar-width: thin;
+}
+
+.nav-item {
+    position: relative;
+    width: 100%;
+    padding: 5px;
+    background: white;
+    border: 2px solid transparent;
+    border-radius: 5px;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: border-color .15s;
+}
+
+.nav-item:hover {
+    border-color: #999;
+}
+
+.nav-item.active {
+    border-color: #222;
+}
+
+.nav-item canvas {
+    display: block;
+    width: 100%;
+    height: auto;
+    background: white;
+}
+
+.page-number {
+    font-size: 10px;
+    color: #555;
+    text-align: center;
+    padding-top: 4px;
+}
+
+#counter {
+    position: fixed;
+    left: 15px;
+    top: calc(50% - 40vh);
+    z-index: 101;
+    font-size: 11px;
+    background: #eee;
+    color: #222;
+    padding: 5px 9px;
+    border-radius: 5px;
 }
 
 #error {
     padding: 20px;
     color: #222;
-    font-size: 14px;
+}
+
+@media(max-width: 600px) {
+    #navigator {
+        width: 75px;
+        left: 5px;
+        max-height: 65vh;
+    }
+
+    #counter {
+        left: 5px;
+        top: calc(50% - 35vh);
+    }
 }
 </style>
 </head>
 
 <body>
 
+<div id="counter">Loading pages...</div>
+<div id="navigator"></div>
 <div id="viewer"></div>
 <div id="error"></div>
 
 <script type="module">
 import * as pdfjsLib from
-    "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/pdf.min.mjs";
+"https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/pdf.min.mjs";
 
 pdfjsLib.GlobalWorkerOptions.workerSrc =
-    "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/pdf.worker.min.mjs";
+"https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/pdf.worker.min.mjs";
 
 const OWNER = "deadly-skills";
 const REPOSITORY = "deadly-skills.github.io";
@@ -61,50 +149,199 @@ const BRANCH = "main";
 const FOLDER = "data/pdf";
 
 const viewer = document.getElementById("viewer");
+const navigator = document.getElementById("navigator");
+const counter = document.getElementById("counter");
 const error = document.getElementById("error");
 
-async function loadPDF(url) {
-    const pdf = await pdfjsLib.getDocument(url).promise;
+const pages = [];
+let currentPage = 1;
 
-    for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
-        const page = await pdf.getPage(pageNumber);
+const pageObserver = new IntersectionObserver(entries => {
+    entries.forEach(entry => {
+        if (entry.isIntersecting) {
+            renderPage(Number(entry.target.dataset.page));
+            pageObserver.unobserve(entry.target);
+        }
+    });
+}, {
+    rootMargin: "600px 0px"
+});
 
-        const scale = window.devicePixelRatio || 1;
-        const viewport = page.getViewport({ scale: 1 });
+const thumbObserver = new IntersectionObserver(entries => {
+    entries.forEach(entry => {
+        if (entry.isIntersecting) {
+            renderThumbnail(Number(entry.target.dataset.page));
+            thumbObserver.unobserve(entry.target);
+        }
+    });
+}, {
+    rootMargin: "200px"
+});
 
-        const canvas = document.createElement("canvas");
-        const context = canvas.getContext("2d");
+async function renderPage(index) {
+    const item = pages[index - 1];
 
-        canvas.className = "pdf-page";
+    if (!item || item.rendered) return;
 
-        const displayWidth = Math.min(
+    item.rendered = true;
+
+    try {
+        const page = await item.pdf.getPage(item.pageNumber);
+
+        const base = page.getViewport({ scale: 1 });
+
+        const width = Math.min(
             window.innerWidth,
-            viewport.width
+            base.width
         );
 
-        const displayScale = displayWidth / viewport.width;
-        const renderViewport = page.getViewport({
-            scale: displayScale * scale
+        const ratio = width / base.width;
+        const dpr = window.devicePixelRatio || 1;
+
+        const viewport = page.getViewport({
+            scale: ratio * dpr
         });
 
-        canvas.width = renderViewport.width;
-        canvas.height = renderViewport.height;
+        const canvas = item.canvas;
+        const context = canvas.getContext("2d");
 
-        canvas.style.width = displayWidth + "px";
+        canvas.width = viewport.width;
+        canvas.height = viewport.height;
+
+        canvas.style.width = width + "px";
         canvas.style.height =
-            (renderViewport.height / scale) + "px";
-
-        viewer.appendChild(canvas);
+            (viewport.height / dpr) + "px";
 
         await page.render({
             canvasContext: context,
-            viewport: renderViewport
+            viewport
         }).promise;
+
+    } catch (e) {
+        console.error("Page render error:", index, e);
+        item.rendered = false;
     }
+}
+
+async function renderThumbnail(index) {
+    const item = pages[index - 1];
+
+    if (!item || item.thumbnailRendered) return;
+
+    item.thumbnailRendered = true;
+
+    try {
+        const page = await item.pdf.getPage(item.pageNumber);
+
+        const viewport = page.getViewport({ scale: 0.18 });
+        const canvas = item.thumbnail;
+        const context = canvas.getContext("2d");
+
+        canvas.width = viewport.width;
+        canvas.height = viewport.height;
+
+        await page.render({
+            canvasContext: context,
+            viewport
+        }).promise;
+
+    } catch (e) {
+        console.error("Thumbnail error:", index, e);
+        item.thumbnailRendered = false;
+    }
+}
+
+function updateCurrent(index) {
+    currentPage = index;
+
+    counter.textContent =
+        `Page ${index} / ${pages.length}`;
+
+    document.querySelectorAll(".nav-item").forEach(
+        (element, i) => {
+            element.classList.toggle(
+                "active",
+                i + 1 === index
+            );
+        }
+    );
+
+    const active = navigator.children[index - 1];
+
+    if (active) {
+        active.scrollIntoView({
+            block: "nearest",
+            behavior: "smooth"
+        });
+    }
+}
+
+const visibleObserver = new IntersectionObserver(entries => {
+    entries.forEach(entry => {
+        if (entry.isIntersecting) {
+            updateCurrent(Number(entry.target.dataset.page));
+        }
+    });
+}, {
+    threshold: 0.2
+});
+
+function createPage(pdf, pageNumber, index) {
+    const wrapper = document.createElement("div");
+    wrapper.className = "page-wrapper";
+    wrapper.id = `page-${index}`;
+    wrapper.dataset.page = index;
+
+    const canvas = document.createElement("canvas");
+    canvas.className = "pdf-page";
+
+    wrapper.appendChild(canvas);
+    viewer.appendChild(wrapper);
+
+    const nav = document.createElement("div");
+    nav.className = "nav-item";
+    nav.dataset.page = index;
+
+    const thumbnail = document.createElement("canvas");
+    const number = document.createElement("div");
+
+    number.className = "page-number";
+    number.textContent = index;
+
+    nav.appendChild(thumbnail);
+    nav.appendChild(number);
+
+    nav.addEventListener("click", () => {
+        wrapper.scrollIntoView({
+            behavior: "smooth",
+            block: "start"
+        });
+
+        updateCurrent(index);
+    });
+
+    navigator.appendChild(nav);
+
+    const item = {
+        pdf,
+        pageNumber,
+        canvas,
+        thumbnail,
+        rendered: false,
+        thumbnailRendered: false
+    };
+
+    pages.push(item);
+
+    pageObserver.observe(wrapper);
+    thumbObserver.observe(nav);
+    visibleObserver.observe(wrapper);
 }
 
 async function start() {
     try {
+        counter.textContent = "Loading...";
+
         const api =
             `https://api.github.com/repos/${OWNER}/${REPOSITORY}/contents/${FOLDER}?ref=${BRANCH}`;
 
@@ -116,23 +353,42 @@ async function start() {
 
         const files = await response.json();
 
-        const pdfs = files.filter(file =>
-            file.type === "file" &&
-            file.name.toLowerCase().endsWith(".pdf")
-        );
+        const pdfs = files
+            .filter(file =>
+                file.type === "file" &&
+                file.name.toLowerCase().endsWith(".pdf")
+            )
+            .sort((a, b) => a.name.localeCompare(b.name));
 
         if (!pdfs.length) {
             throw new Error("No PDF files found.");
         }
 
         for (const file of pdfs) {
-            await loadPDF(
-                `https://raw.githubusercontent.com/${OWNER}/${REPOSITORY}/${BRANCH}/${FOLDER}/${encodeURIComponent(file.name)}`
-            );
+            const url =
+                `https://raw.githubusercontent.com/${OWNER}/${REPOSITORY}/${BRANCH}/${FOLDER}/${encodeURIComponent(file.name)}`;
+
+            const pdf = await pdfjsLib.getDocument(url).promise;
+
+            for (
+                let pageNumber = 1;
+                pageNumber <= pdf.numPages;
+                pageNumber++
+            ) {
+                createPage(pdf, pageNumber, pages.length + 1);
+            }
+        }
+
+        counter.textContent = `Page 1 / ${pages.length}`;
+
+        if (pages.length) {
+            renderThumbnail(1);
+            renderPage(1);
         }
 
     } catch (e) {
         console.error(e);
+        counter.textContent = "Error";
         error.textContent = e.message;
     }
 }
